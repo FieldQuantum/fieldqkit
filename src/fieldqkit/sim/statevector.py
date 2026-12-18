@@ -25,6 +25,7 @@ from ..circuit.quantumcircuit_helpers import (
     three_qubit_gates_available,
     two_qubit_gates_available,
     two_qubit_parameter_gates_available,
+    validate_terminal_measurements,
 )
 
 
@@ -83,6 +84,7 @@ def simulate_statevector(
     Raises:
         ValueError: If a gate in the circuit is not supported by the simulator.
     """
+    validate_terminal_measurements(qc)
     num_qubits = int(qc.nqubits)
     sim_device = auto_sim_device(device)
     if num_qubits <= 0:
