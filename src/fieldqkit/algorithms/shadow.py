@@ -85,6 +85,16 @@ def _median_of_means(
     return median, stderr
 
 
+def _shadow_scores(samples: np.ndarray, basis_codes: np.ndarray, op_codes: np.ndarray) -> np.ndarray:
+    """Return one Pauli score per shot, zero for nonmatching bases."""
+    mask = op_codes != -1
+    if not np.any(mask):
+        return np.ones(len(samples), dtype=float)
+    basis_match = np.all(basis_codes[:, mask] == op_codes[mask], axis=1)
+    eigen = 1.0 - 2.0 * samples[:, mask]
+    return np.where(basis_match, np.prod(3.0 * eigen, axis=1), 0.0)
+
+
 def estimate_observables(
     samples: np.ndarray,
     basis_patterns: Sequence[Sequence[str]],
@@ -129,15 +139,7 @@ def estimate_observables(
 
     for obs in observables:
         op_codes = _observable_to_codes(obs, num_qubits=num_qubits)
-        mask = op_codes != -1
-        if not np.any(mask):
-            sample_values = np.ones(nshots, dtype=float)
-        else:
-            # Only samples measured in the matching basis contribute.
-            basis_match = np.all(basis_codes[:, mask] == op_codes[mask], axis=1)
-            eigen = 1.0 - 2.0 * samples[:, mask]
-            values = np.prod(3.0 * eigen, axis=1)
-            sample_values = np.where(basis_match, values, 0.0)
+        sample_values = _shadow_scores(samples, basis_codes, op_codes)
 
         if estimator == "mom":
             groups = mom_groups if mom_groups is not None else max(1, int(np.sqrt(nshots)))
@@ -282,36 +284,58 @@ def run_shadow_with_backend(
                 all_samples_3.extend(block)
                 all_basis_3.extend([basis_pattern] * len(block))
 
-    samples_arr_1 = np.asarray(all_samples_1, dtype=int)
-    estimates_1, stderrs_1 = estimate_observables(
-        samples_arr_1,
-        all_basis_1,
-        observables,
-        num_qubits=num_qubits,
-        estimator=estimator,
-        mom_groups=mom_groups,
-        rng=rng,
-    )
+    def _estimate(samples, bases, blocks):
+        arr = np.asarray(samples, dtype=int)
+        if estimator == "mom":
+            estimates, errors = estimate_observables(
+                arr, bases, observables, num_qubits=num_qubits,
+                estimator=estimator, mom_groups=mom_groups, rng=rng,
+            )
+            return estimates, errors, {}
 
+        # Keep separate draws distinct even if they picked the same basis.
+        sizes = np.array([len(block) for block in blocks])
+        draws = np.count_nonzero(sizes)
+        if not draws:
+            raise ValueError("shadow estimation requires at least one sample")
+        ids = np.repeat(np.arange(len(blocks)), sizes)
+        codes = np.vstack([_basis_to_code(p) for p in basis_patterns])[ids]
+        estimates, errors, residuals = {}, {}, {}
+        for obs in observables:
+            op_codes = _observable_to_codes(obs, num_qubits=num_qubits)
+            values = _shadow_scores(arr, codes, op_codes)
+            estimates[obs] = float(values.mean())
+            # Cluster-robust error for the shot-weighted mean. With equal block
+            # sizes this is the sample SD of block means divided by sqrt(B).
+            if draws < 2:
+                missing = float("nan") if np.any(op_codes != -1) else 0.0
+                scaled = np.full(len(blocks), missing)
+            else:
+                sums = np.bincount(ids, weights=values - estimates[obs], minlength=len(blocks))
+                scaled = sums * np.sqrt(draws / (draws - 1)) / len(values)
+            errors[obs] = float(np.linalg.norm(scaled))
+            if zne:
+                residuals[obs] = scaled
+        return estimates, errors, residuals
+
+    estimates_1, stderrs_1, residuals_1 = _estimate(all_samples_1, all_basis_1, samples_blocks)
     estimates = estimates_1
     stderrs = stderrs_1
     estimates_raw = None
 
     if zne:
-        samples_arr_3 = np.asarray(all_samples_3, dtype=int)
-        estimates_3, _ = estimate_observables(
-            samples_arr_3,
-            all_basis_3,
-            observables,
-            num_qubits=num_qubits,
-            estimator=estimator,
-            mom_groups=mom_groups,
-            rng=rng,
-        )
+        estimates_3, _, residuals_3 = _estimate(all_samples_3, all_basis_3, samples_zne_blocks)
         estimates = {
             obs: float(zne_linear_extrapolate(estimates_1[obs], estimates_3[obs]))
             for obs in observables
         }
+        # The two noise scales share basis draws. Extrapolate paired residuals
+        # before taking their norm to retain the covariance between scales.
+        if residuals_1:
+            stderrs = {
+                obs: float(np.linalg.norm(zne_linear_extrapolate(residuals_1[obs], residuals_3[obs])))
+                for obs in observables
+            }
         estimates_raw = estimates_1
 
     return ShadowResult(
