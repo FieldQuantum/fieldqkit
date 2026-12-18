@@ -22,6 +22,7 @@ from ..circuit.quantumcircuit_helpers import (
     two_qubit_parameter_gates_available,
     single_qubit_noise_channel_gates_available,
     two_qubit_noise_channel_gates_available,
+    validate_terminal_measurements,
 )
 from .noise_kraus import get_kraus_ops
 
@@ -110,6 +111,7 @@ def simulate_density_matrix(
     Returns:
         Density matrix as a torch tensor of shape (2^n, 2^n), with requires_grad=True if needed.
     """
+    validate_terminal_measurements(qc)
     device = auto_sim_device(device)
     nqubits = int(getattr(qc, "nqubits", 0) or 0)
 

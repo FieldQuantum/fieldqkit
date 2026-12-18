@@ -15,6 +15,7 @@ from .backend import Backend, resolve_provider
 from .task import OpenQasmSubmitRequest, QcisSubmitRequest, NativeCircuitSubmitRequest, ProviderTaskHandle, TaskAdapter
 
 from ..circuit import QuantumCircuit
+from ..circuit.quantumcircuit_helpers import validate_terminal_measurements
 
 from ..compile import Transpiler
 from ..compile.translate import TranslateToBasisGates
@@ -131,6 +132,7 @@ class QuantumHardwareClient:
 		has_obs = observables is not None and len(observables) > 0
 		if self._has_measurements(qc):
 			if has_obs:
+				validate_terminal_measurements(qc)
 				logger.warning(
 					"Circuit contains measurement gates that conflict with the "
 					"provided observables. The existing measurements will be "
@@ -665,6 +667,8 @@ class QuantumHardwareClient:
 			logger.info("which hardware: %s", chip_name)
 
 		use_simulator = str(chip_name).lower() == "simulator"
+		if use_simulator:
+			validate_terminal_measurements(qc)
 
 		# Auto-provision runtime when the caller skipped the high-level entry
 		# points (run_auto / VQERunner / …) and jumped straight here.
