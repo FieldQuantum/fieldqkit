@@ -95,6 +95,30 @@ def test_explicit_partial_measurement_and_classical_order_stay_intact(transpile)
     assert circuit.__dict__ == before
 
 
+def test_partial_noisy_simulation_skips_idle_wires_at_both_zne_scales(monkeypatch):
+    import fieldqkit.api.client as client_module
+
+    # A full 15-qubit density matrix would allocate 16 GiB. Intercept the
+    # prepared circuits before allocation, including on buggy versions.
+    widths = []
+
+    def record_width(qc, shots):
+        widths.append(qc.nqubits)
+        return {"1": shots}
+
+    monkeypatch.setattr(client_module, "simulate_counts", record_width)
+    circuit = QuantumCircuit(15).x(14).x_error(0.0, 14).measure(14, 0)
+    _run(circuit, 15, True, zne=True)
+    assert widths == [1, 1]
+
+
+@pytest.mark.parametrize("transpile", [False, True])
+def test_partial_simulation_keeps_unmeasured_control_and_classical_order(transpile):
+    circuit = QuantumCircuit(5).x(4).cx(4, 2).measure([2, 0], [1, 0])
+    result = _run(circuit, 5, transpile, target_qubits=list(range(5)))
+    _assert_basis_result(result, "01")
+
+
 @pytest.mark.parametrize("transpile", [False, True])
 def test_observable_replacement_of_partial_measurement_keeps_idle_qubits(transpile):
     circuit = QuantumCircuit(4).x(0).measure([0, 2], [1, 0])

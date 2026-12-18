@@ -790,6 +790,12 @@ class QuantumHardwareClient:
 				used = list(base_qct.qubits)
 				target_qubits_in_use = used if used else list(range(num_qubits))
 
+		# Explicit measurements already encode classical order. Compact the
+		# prepared circuit by all its used wires, including unmeasured controls.
+		sim_qubits = target_qubits_in_use
+		if use_simulator and not observables and self._has_measurements(base_qct):
+			sim_qubits = None
+
 		for gi, group in enumerate(groups):
 			basis_pattern = group["basis"]
 			qct = _prepare_circuit(
@@ -799,7 +805,7 @@ class QuantumHardwareClient:
 				target_qubits_in_use=target_qubits_in_use,
 			)
 			if use_simulator:
-				qct_sim, _ = self._compact_for_sim(qct, target_qubits_in_use)
+				qct_sim, _ = self._compact_for_sim(qct, sim_qubits)
 				group_counts[gi]["1"] = simulate_counts(qct_sim, shots)
 			else:
 				# Hardware: submit async task and collect later.
@@ -828,7 +834,7 @@ class QuantumHardwareClient:
 					target_qubits_in_use=target_qubits_in_use,
 				)
 				if use_simulator:
-					qct_sim, _ = self._compact_for_sim(qct, target_qubits_in_use)
+					qct_sim, _ = self._compact_for_sim(qct, sim_qubits)
 					group_counts[gi]["3"] = simulate_counts(qct_sim, shots)
 				else:
 					if self._needs_sequential_submission():
