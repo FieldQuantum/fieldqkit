@@ -1312,6 +1312,19 @@ class TestNormalizeMeasurements:
     def _make_client(self):
         return QuantumHardwareClient()
 
+    @pytest.mark.parametrize("observables", [None, ["Z"]])
+    def test_run_auto_rejects_mid_circuit_measurement_before_transpiling(self, monkeypatch, observables):
+        qc = QuantumCircuit(1).measure(0, 0).x(0)
+        client = self._make_client()
+        monkeypatch.setattr(
+            client, "_transpile_with_backend",
+            lambda *args, **kwargs: pytest.fail("invalid circuit reached the transpiler"),
+        )
+        with pytest.raises(ValueError, match="mid-circuit measurement"):
+            client.run_auto(
+                qc, "mid_measure", 1, provider="simulator", shots=16, observables=observables,
+            )
+
     # -- observables + measurements → warn and strip --
 
     def test_measurements_stripped_when_observables_provided(self):

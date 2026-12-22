@@ -879,6 +879,29 @@ def _bell_with_spectator(meas_q, meas_c):
 
 
 class TestPartialMeasurementProjection:
+    @pytest.mark.parametrize("backend", ["statevector", "mps", "density_matrix"])
+    def test_mid_circuit_measurement_rejected(self, backend, restore_sim_config):
+        from fieldqkit.sim import set_sim_config, simulate_counts
+
+        qc = QuantumCircuit(2).measure(0, 0)
+        if backend == "mps":
+            set_sim_config(mps_threshold_qubits=1)
+            qc.x(1).cx(1, 0)
+        elif backend == "density_matrix":
+            qc.x_error(1.0, 0)
+        else:
+            qc.x(0)
+        # A final-state projection would incorrectly record 1 instead of 0.
+        with pytest.raises(ValueError, match="mid-circuit measurement"):
+            simulate_counts(qc, 16, seed=0)
+
+    def test_terminal_on_each_qubit_preserves_classical_mapping(self):
+        from fieldqkit.sim import simulate_counts
+
+        qc = QuantumCircuit(2).measure(0, 1).barrier().delay(1)
+        qc.rz(0.0, 1).x(1).measure(1, 0)
+        assert simulate_counts(qc, 16, seed=0) == {"10": 16}
+
     def test_statevector_subset_marginalizes_unmeasured(self):
         from fieldqkit.sim import simulate_counts
 

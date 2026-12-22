@@ -625,3 +625,28 @@ def has_noise_channels(qc) -> bool:
         ``True`` if the circuit contains at least one noise channel gate.
     """
     return any(g[0] in noise_channel_gates_available for g in getattr(qc, 'gates', []))
+
+
+def validate_terminal_measurements(qc) -> None:
+    """Reject operations on measured qubits when deferring measurements to the end."""
+    measured = set()
+    for gate in qc.gates:
+        name = gate[0]
+        if name == "measure":
+            measured.update(gate[1])
+            continue
+        if not measured or name in {"barrier", "delay", "id"}:
+            continue
+        # Only inspect qubit operands. A numerical angle may equal a measured index.
+        if name in one_qubit_parameter_gates_available or name in single_qubit_noise_channel_gates_available:
+            targets = gate[-1:]
+        elif name in two_qubit_parameter_gates_available or name in two_qubit_noise_channel_gates_available:
+            targets = gate[-2:]
+        else:
+            targets = gate[1:]
+        for qubit in targets:
+            if qubit in measured:
+                raise ValueError(
+                    f"Unsupported mid-circuit measurement: {name} acts on qubit {qubit} "
+                    "after it was measured. Only terminal measurements are supported."
+                )

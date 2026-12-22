@@ -57,6 +57,7 @@ set_sim_config(mps_threshold_qubits=20, max_bond_dim=512)
 - `max_bond_dim`：MPS 后端的最大键维，默认 `MAX_BOND_DIM`（256）。传 `None` 表示不截断。statevector / DM 后端忽略此参数。
 - `device`：torch 设备（`'cpu'` / `'cuda'`），默认 `None`（自动选择）。
 - bitstring 采用大端序（qubit 0 对应字符串最左位）。
+- 本地采样仅支持每个量子比特上的末端测量。测量后可以继续操作其他比特。若后续量子门或噪声通道再次作用于已测比特，`simulate_counts` 和本地 `run_auto` 会抛出 `ValueError`，以免把末态当作中途测量结果。
 - **测量投影**：当线路包含显式 `measure` 门且指定了 qubit→cbit 映射时，返回的 bitstring 会被投影到经典比特子空间（宽度 = `max(cbit) + 1`）。未测量的 qubit 被 marginalize 掉。若无显式测量门，行为不变（全 qubit 空间）。
 
 ### expectation_pauli(state, pauli, *, num_qubits)

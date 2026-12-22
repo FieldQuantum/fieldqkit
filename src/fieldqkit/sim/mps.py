@@ -19,6 +19,7 @@ from ..circuit.quantumcircuit_helpers import (
     three_qubit_gates_available,
     two_qubit_gates_available,
     two_qubit_parameter_gates_available,
+    validate_terminal_measurements,
 )
 from ..core.observables import pauli_basis_pattern
 from .common import (
@@ -826,6 +827,7 @@ def simulate_mps(
     Raises:
         ValueError: If a gate in the circuit is not supported by the simulator.
     """
+    validate_terminal_measurements(qc)
     num_qubits = int(qc.nqubits)
     if num_qubits <= 0:
         return []
