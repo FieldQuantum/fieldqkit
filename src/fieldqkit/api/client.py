@@ -111,6 +111,8 @@ class QuantumHardwareClient:
 		measurements, a warning is emitted and the existing measurements are
 		removed so that the correct measurement bases can be appended later.
 		When no observables are given, existing measurements are preserved.
+		The copied logical circuit retains the entire declared register,
+		including qubits that do not occur in any gate.
 
 		Args:
 			circuit (*Union[str, QuantumCircuit]*): Quantum circuit to execute.
@@ -146,6 +148,9 @@ class QuantumHardwareClient:
 		if qc_qubits == 0 and num_qubits > 0:
 			qc.nqubits = num_qubits
 			qc.ncbits = max(int(getattr(qc, "ncbits", 0) or 0), num_qubits)
+		# Layout and automatic measurement must include idle logical qubits,
+		# not just the indices recorded by gate-building methods.
+		qc.qubits = list(range(num_qubits))
 		return qc
 
 	def build_circuit(self, kind: str, **kwargs) -> QuantumCircuit:
@@ -789,6 +794,12 @@ class QuantumHardwareClient:
 				used = list(base_qct.qubits)
 				target_qubits_in_use = used if used else list(range(num_qubits))
 
+		# Explicit measurements already encode classical order. Compact the
+		# prepared circuit by all its used wires, including unmeasured controls.
+		sim_qubits = target_qubits_in_use
+		if use_simulator and not observables and self._has_measurements(base_qct):
+			sim_qubits = None
+
 		for gi, group in enumerate(groups):
 			basis_pattern = group["basis"]
 			qct = _prepare_circuit(
@@ -798,7 +809,7 @@ class QuantumHardwareClient:
 				target_qubits_in_use=target_qubits_in_use,
 			)
 			if use_simulator:
-				qct_sim, _ = self._compact_for_sim(qct, target_qubits_in_use)
+				qct_sim, _ = self._compact_for_sim(qct, sim_qubits)
 				group_counts[gi]["1"] = simulate_counts(qct_sim, shots)
 			else:
 				# Hardware: submit async task and collect later.
@@ -827,7 +838,7 @@ class QuantumHardwareClient:
 					target_qubits_in_use=target_qubits_in_use,
 				)
 				if use_simulator:
-					qct_sim, _ = self._compact_for_sim(qct, target_qubits_in_use)
+					qct_sim, _ = self._compact_for_sim(qct, sim_qubits)
 					group_counts[gi]["3"] = simulate_counts(qct_sim, shots)
 				else:
 					if self._needs_sequential_submission():
