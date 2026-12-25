@@ -29,6 +29,7 @@ SOFTWARE.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from typing import Any, Dict, List, Literal, Optional
@@ -40,6 +41,38 @@ from ..backend import BackendAdapter, ResolvedBackend, as_int_or_none, normalize
 from ..task import OpenQasmSubmitRequest, ProviderTaskHandle, TaskAdapter
 
 _HTTP_TIMEOUT = (10, 60)
+
+DEFAULT_OPEN_DD = "XY4"
+"""Server-side dynamical-decoupling sequence requested on every Quafu submission."""
+
+logger = logging.getLogger(__name__)
+
+
+def _strip_delay(qasm: str) -> str:
+    """Remove ``delay`` instructions (and their ``opaque`` declaration) from *qasm*.
+
+    Quafu's QASM parser mis-reads a submitted ``delay(t)`` (the duration comes
+    back as a tuple) and the task fails, so client-side DD output cannot be
+    sent as-is; DD is requested server-side via ``open_dd`` instead.
+
+    Args:
+        qasm (*str*): OpenQASM source string.
+
+    Returns:
+        OpenQASM string without ``delay`` lines.
+    """
+    lines = qasm.split("\n")
+    kept = [
+        line for line in lines
+        if not line.strip().startswith(("delay", "opaque delay"))
+    ]
+    if len(kept) != len(lines):
+        logger.warning(
+            "stripped %d delay instruction(s) unsupported by Quafu; "
+            "use server-side DD (submit_options['open_dd']) instead",
+            len(lines) - len(kept),
+        )
+    return "\n".join(kept)
 
 
 def _flip_bitstring(bs: str) -> str:
@@ -398,12 +431,20 @@ class QuafuTaskAdapter(TaskAdapter):
         platform_obj = backend.metadata.get("platform_obj")
         if platform_obj is None:
             raise RuntimeError("platform_obj is missing in backend metadata")
+        submit_options = submit_request.submit_options or {}
+        # DD is applied server-side via ``open_dd`` ("XY4" / "CPMG" / None);
+        # it takes effect with compile=False too.
+        options = {"clientip": os.getenv("CLIENT_REAL_IP", "")}
+        open_dd = submit_options.get("open_dd", DEFAULT_OPEN_DD)
+        if open_dd:
+            options["open_dd"] = open_dd
         task = {
             "chip": submit_request.chip_name,
             "name": submit_request.name,
-            "circuit": submit_request.qasm,
+            "circuit": _strip_delay(submit_request.qasm),
             "shots": submit_request.shots,
             "compile": False,
+            "options": options,
         }
         task_id = platform_obj.run(task)
         return ProviderTaskHandle(

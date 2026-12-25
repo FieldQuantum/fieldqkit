@@ -3,7 +3,7 @@
 ## 概览
 
 - 模块：`fieldqkit.api.platform_credentials`
-- 作用：集中管理七家量子云平台（夸父 / 天衍 / 国盾 / 腾讯 / 本源 / 量坤 / 逻辑比特）的 API 凭证，支持配置文件和环境变量两种方式。
+- 作用：集中管理八家量子云平台（夸父 / 天衍 / 国盾 / 腾讯 / 本源 / 量坤 / 逻辑比特 / QCP）的 API 凭证，支持配置文件和环境变量两种方式。
 
 ## 凭证查找优先级
 
@@ -36,6 +36,8 @@ credentials:
     api_token: "your-token"
   fieldquantum:
     api_token: "your-token"
+  qcp:
+    api_token: "your-api-key"
   logicalqubit:
     api_token: "your-token"
 ```
@@ -97,6 +99,10 @@ cp .quantum_hw.example.yaml .quantum_hw.yaml
 | 环境变量 | `FIELDQUANTUM_API_TOKEN` |
 | 返回值 | FieldQuantum API token 字符串 |
 | 申请地址 | [https://fieldquantum.tech/account/api-token/](https://fieldquantum.tech/account/api-token/) |
+
+### `get_qcp_api_token() -> str`
+
+优先读取 `credentials.qcp.api_token`，其次读取 `QCP_API_KEY`。使用 QCP 管理员签发的 API Key。
 
 ### `get_logicalqubit_api_token() -> str`
 

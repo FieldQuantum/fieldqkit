@@ -9,7 +9,7 @@ from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
-from ..api.backend import resolve_provider
+from ..api.backend import NO_CLIENT_DD_PROVIDERS, NO_U_GATE_PROVIDERS, resolve_provider
 from ..api.quantum_platform import create_provider_runtime
 from ..circuit import QuantumCircuit
 from ..core.observables import pauli_basis_pattern
@@ -404,8 +404,8 @@ class ShadowTomography:
             RuntimeError: all candidate chips failed to run shadow tomography
         """
         provider_name = resolve_provider(provider, prefer_chips)
-        use_dd = provider_name not in {"tianyan", "guodun", "tencent", "simulator", "fieldquantum"}
-        convert_single_qubit_gate_to_u = provider_name not in {"tencent", "fieldquantum"}
+        use_dd = provider_name not in NO_CLIENT_DD_PROVIDERS
+        convert_single_qubit_gate_to_u = provider_name not in NO_U_GATE_PROVIDERS
         logger.info("read hardware information and select provider=%s", provider_name)
         if not observables:
             raise ValueError("shadow tomography requires at least one observable")

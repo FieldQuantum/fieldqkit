@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from .quantum_platform import create_provider_runtime
-from .backend import Backend, resolve_provider
+from .backend import NO_CLIENT_DD_PROVIDERS, NO_U_GATE_PROVIDERS, Backend, resolve_provider
 from .task import OpenQasmSubmitRequest, QcisSubmitRequest, NativeCircuitSubmitRequest, ProviderTaskHandle, TaskAdapter
 
 from ..circuit import QuantumCircuit
@@ -1018,7 +1018,7 @@ class QuantumHardwareClient:
 			circuit (*Union[str, QuantumCircuit]*): Quantum circuit to execute.
 			name (*str*): Experiment name for the submission.
 			num_qubits (*int*): Number of qubits.
-			provider (*str*): Platform provider name. One of ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"logicalqubit"``, ``"simulator"`` (case-insensitive). If ``prefer_chips`` contains a known chip name, the inferred provider overrides this argument. Defaults to ``'quafu'``.
+			provider (*str*): Platform provider name. One of ``"qcp"``, ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"logicalqubit"``, ``"simulator"`` (case-insensitive). If ``prefer_chips`` contains a known chip name, the inferred provider overrides this argument. Defaults to ``'quafu'``.
 			shots (*int*): Number of measurement shots. Defaults to ``8192``.
 			zne (*bool*): Whether to apply zero-noise extrapolation. Defaults to ``False``.
 			readout_mitigation (*bool*): Whether to apply readout error mitigation. Defaults to ``False``.
@@ -1042,9 +1042,9 @@ class QuantumHardwareClient:
 		# Normalize input circuit; strip measurements only when observables conflict.
 		qc = self._normalize_input_circuit(circuit, num_qubits, observables=observables)
 		provider = resolve_provider(provider, prefer_chips)
-		use_dd = provider not in {"tianyan", "guodun", "tencent", "simulator", "fieldquantum", "logicalqubit"}
-		# Tencent QOS parser doesn't understand u(...) gates; keep native h/rz/x/y/z.
-		convert_single_qubit_gate_to_u = provider not in {"tencent", "fieldquantum"}
+		use_dd = provider not in NO_CLIENT_DD_PROVIDERS
+		# Retain native rotations for backends without a general U gate.
+		convert_single_qubit_gate_to_u = provider not in NO_U_GATE_PROVIDERS
 
 		runtime = create_provider_runtime(provider=provider, client=self)
 

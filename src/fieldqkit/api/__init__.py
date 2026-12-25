@@ -12,6 +12,9 @@ from .backend import (
 from .task import OpenQasmSubmitRequest, ProviderTaskHandle, TaskAdapter
 from .quantum_platform import (
 	ProviderRuntime,
+	QCPPlatform,
+	QCPBackendAdapter,
+	QCPTaskAdapter,
 	QuafuBackendAdapter,
 	QuafuTaskAdapter,
 	TianYanBackendAdapter,
@@ -43,6 +46,9 @@ __all__ = [
 	"HardwareCalibration",
 	"HardwareProfile",
 	"BackendAdapter",
+	"QCPPlatform",
+	"QCPBackendAdapter",
+	"QCPTaskAdapter",
 	"QuafuBackendAdapter",
 	"TianYanBackendAdapter",
 	"GuoDunBackendAdapter",

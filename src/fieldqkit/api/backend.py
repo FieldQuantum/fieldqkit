@@ -43,9 +43,10 @@ MIN_CONNECTED_COUPLER_FIDELITY = 0.9
 # Canonical chip-name registry (single source of truth)
 # ---------------------------------------------------------------------------
 
-QUAFU_HARDWARE_NAMES = {"Baihua", "Dongling", "Yudu", "Hongluo"}
-TIANYAN_HARDWARE_NAMES = {"supremacy_sample", "tianyan-287", "tianyan176", "tianyan176-2", "tianyan24", "tianyan504", "tianyan_s", "tianyan_sa", "tianyan_sw", "tianyan_swn", "tianyan_tn"}
-GUODUN_HARDWARE_NAMES = {"chmy176", "gd_qc1", "gd_sim1", "gd_test"}
+QCP_HARDWARE_NAMES = {"XGM01", "Sim"}
+QUAFU_HARDWARE_NAMES = {"Baihua", "Dongling", "Yudu", "Hongluo", "Shenglian"}
+TIANYAN_HARDWARE_NAMES = {"supremacy_sample", "tianyan-287", "tianyan-294", "tianyan176", "tianyan176-2", "tianyan24", "tianyan504", "tianyan_s", "tianyan_sa", "tianyan_sw", "tianyan_swn", "tianyan_tn", "tianyan_tnn"}
+GUODUN_HARDWARE_NAMES = {"chmy176", "gd_qc1", "gd_sim1", "gd_test", "guodun_s", "guodun_sw", "guodun_tn", "xiaohong294"}
 CQLIB_HARDWARE_NAMES = TIANYAN_HARDWARE_NAMES | GUODUN_HARDWARE_NAMES
 TENCENT_HARDWARE_NAMES = {"simulator:tc", "tianji_m2", "tianji_m2v14s2", "tianji_m2v14s4", "tianji_m2v15s3", "tianji_m2v16s1", "tianji_s2", "tianji_s2v6", "tianji_s2v7", "tianxuan_s2", "tianxuan_s2v20s1", "tianxuan_s2v20s2"}
 ORIGIN_HARDWARE_NAMES = {"PQPUMESH8", "WK_C180", "HanYuan_01"}
@@ -65,8 +66,9 @@ TIANYAN_CLOUD_SIM_NAMES = {
     "tianyan_sw",
     "tianyan_swn",
     "tianyan_tn",
+    "tianyan_tnn",
 }
-GUODUN_CLOUD_SIM_NAMES: set[str] = set()
+GUODUN_CLOUD_SIM_NAMES = {"guodun_s", "guodun_sw", "guodun_tn"}
 TENCENT_CLOUD_SIM_NAMES = {"simulator:tc"}
 CLOUD_SIM_HARDWARE_NAMES = (
     TIANYAN_CLOUD_SIM_NAMES
@@ -77,6 +79,16 @@ CLOUD_SIM_HARDWARE_NAMES = (
 
 # Backends that can execute circuits containing explicit noise channels.
 NOISE_CAPABLE_HARDWARE_NAMES = SIMULATOR_HARDWARE_NAMES | FIELDQUANTUM_HARDWARE_NAMES
+
+NO_U_GATE_PROVIDERS = frozenset({"tencent", "fieldquantum", "qcp"})
+
+# Providers whose circuits must NOT get client-side dynamical decoupling (the
+# transpiler's DD pass emits ``delay`` instructions). Quafu's QASM parser
+# mis-reads a submitted ``delay(t)`` and fails the task, so Quafu instead
+# requests server-side DD via the ``open_dd`` submit option.
+NO_CLIENT_DD_PROVIDERS = frozenset(
+    {"quafu", "tianyan", "guodun", "tencent", "simulator", "fieldquantum", "logicalqubit", "qcp"}
+)
 
 
 def is_noisy_circuit_for_backend(qc, chip_name: str) -> bool:
@@ -224,6 +236,10 @@ class Backend:
             self.chip_name = str(chip)
             self.chip_info = _build_simulator_chip_info()
             self.chip_info["chip_name"] = self.chip_name
+        elif chip in QCP_HARDWARE_NAMES:
+            from .quantum_platform.qcp import load_qcp_chip_info
+            self.chip_name = str(chip)
+            self.chip_info = load_qcp_chip_info(self.chip_name)
         elif chip in QUAFU_HARDWARE_NAMES:
             from .quantum_platform.quafu import load_quafu_chip_info
             self.chip_name = str(chip)
@@ -488,7 +504,7 @@ def build_simulator_profile(*, provider: str, num_qubits: int) -> HardwareProfil
     """Build a synthetic hardware profile for the local simulator.
 
     Args:
-        provider (*str*): Platform provider name. One of ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
+        provider (*str*): Platform provider name. One of ``"qcp"``, ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
         num_qubits (*int*): Number of qubits.
 
     Returns:
@@ -583,7 +599,7 @@ class BackendAdapter(ABC):
 
         profiles: List[HardwareProfile] = []
         for machine_name in candidate_names:
-            backend_obj = _build_backend_for_chip(machine_name, num_qubits=num_qubits)
+            backend_obj = self._build_backend(machine_name, num_qubits=num_qubits)
             profile = build_hardware_profile(
                 provider=self.provider,
                 hardware_name=machine_name,
@@ -624,7 +640,7 @@ class BackendAdapter(ABC):
         if (not is_simulator) and platform_obj is not None and hasattr(platform_obj, "set_machine"):
             platform_obj.set_machine(chosen.hardware_name)
 
-        backend_obj = _build_backend_for_chip(chosen.hardware_name, num_qubits=num_qubits)
+        backend_obj = self._build_backend(chosen.hardware_name, num_qubits=num_qubits, profile=chosen)
 
         profile = build_hardware_profile(
             provider=self.provider,
@@ -641,6 +657,10 @@ class BackendAdapter(ABC):
             profile=profile,
             metadata={"platform_obj": platform_obj} if platform_obj is not None else {},
         )
+
+    def _build_backend(self, name: str, *, num_qubits: int, profile: HardwareProfile | None = None) -> Backend:
+        """Allow providers to use the same authenticated transport for chip details."""
+        return _build_backend_for_chip(name, num_qubits=num_qubits)
 
     def _fallback_hardware_name(self) -> Optional[str]:
         """Return fallback hardware name from instance or class default.
@@ -707,7 +727,7 @@ def build_hardware_profile(
     """Build a ``HardwareProfile`` from a ``Backend`` instance.
 
     Args:
-        provider (*str*): Platform provider name. One of ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
+        provider (*str*): Platform provider name. One of ``"qcp"``, ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
         hardware_name (*str*): Human-readable identifier for the quantum hardware.
         backend (*Backend*): Hardware backend descriptor.
         queue_length (*Optional[int]*): Current job queue depth on the hardware.
@@ -787,7 +807,7 @@ def list_available_hardware(provider: str) -> List[Dict[str, Any]]:
     """List available hardware for the given provider.
 
     Args:
-        provider (*str*): Platform provider name. One of ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
+        provider (*str*): Platform provider name. One of ``"qcp"``, ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
 
     Returns:
         List of normalized hardware description dictionaries.
@@ -838,12 +858,16 @@ def list_available_hardware(provider: str) -> List[Dict[str, Any]]:
 
         return FieldQuantumPlatform().list_available_hardware()
 
+    if provider_name == "qcp":
+        from .quantum_platform.qcp import QCPPlatform
+
+        return QCPPlatform().list_available_hardware()
     if provider_name == "logicalqubit":
         from .quantum_platform.logicalqubit import LogicalQubitPlatform
 
         return LogicalQubitPlatform().list_available_hardware()
 
-    raise ValueError("provider must be one of: 'quafu', 'tianyan', 'guodun', 'tencent', 'origin', 'fieldquantum', or 'logicalqubit'")
+    raise ValueError("provider must be one of: 'quafu', 'tianyan', 'guodun', 'tencent', 'origin', 'fieldquantum', 'logicalqubit', or 'qcp'")
 
 
 # ---------------------------------------------------------------------------
@@ -856,6 +880,7 @@ def _register_chips(provider: str, names: Sequence[str]) -> None:
     for n in names:
         _CHIP_PROVIDER_MAP[n.lower()] = provider
 
+_register_chips("qcp", QCP_HARDWARE_NAMES)
 _register_chips("quafu", QUAFU_HARDWARE_NAMES)
 _register_chips("tianyan", TIANYAN_HARDWARE_NAMES)
 _register_chips("guodun", GUODUN_HARDWARE_NAMES)

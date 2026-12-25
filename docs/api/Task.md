@@ -195,6 +195,7 @@ def cancel_task(self, handle: ProviderTaskHandle) -> None
 **用途：** 取消未完成的任务。
 
 > **支持情况：**
+> - QCP：调用 `platform_obj.cancel(task_uuid)`。
 > - Quafu：调用 `platform_obj.cancel(tid)`。
 > - TianYan / GuoDun：通过 `stop_running_experiments(query_id=...)`。
 > - Tencent：仅输出 warning，云侧未提供取消接口。
@@ -205,6 +206,7 @@ def cancel_task(self, handle: ProviderTaskHandle) -> None
 
 ## 实现方
 
+- QCP：`fieldqkit.api.quantum_platform.qcp.QCPTaskAdapter`（OpenQASM）
 - Quafu：`fieldqkit.api.quantum_platform.quafu.QuafuTaskAdapter`（OpenQASM）
 - TianYan：`fieldqkit.api.quantum_platform.tianyan.TianYanTaskAdapter`（QCIS）
 - GuoDun：`fieldqkit.api.quantum_platform.guodun.GuoDunTaskAdapter`（QCIS）

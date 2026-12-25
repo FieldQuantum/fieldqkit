@@ -44,7 +44,7 @@ run_auto(
 | `circuit` | `str \| QuantumCircuit` | - | 是 | 支持三类输入：预置线路名（如 `"ghz"` / `"cluster"` / `"qft"` / `"ising"` 等，由 `build_circuit` 处理）、**OpenQASM 2.0 字符串**（必须以 `OPENQASM 2.0` 开头）、或 `QuantumCircuit` 对象。 |
 | `name` | `str` | - | 是 | 任务名前缀。 |
 | `num_qubits` | `int` | - | 是 | 本次任务逻辑比特数。 |
-| `provider` | `str` | `"quafu"` | 否 | 平台名（大小写不敏感）。支持 `quafu / tianyan / guodun / tencent / origin / fieldquantum / simulator`。若同时给定已知 `prefer_chips`，则会由 `resolve_provider` 反查芯片名覆盖该参数。 |
+| `provider` | `str` | `"quafu"` | 否 | 平台名（大小写不敏感）。支持 `quafu / tianyan / guodun / tencent / origin / fieldquantum / logicalqubit / qcp / simulator`。若同时给定已知 `prefer_chips`，则会由 `resolve_provider` 反查芯片名覆盖该参数。 |
 | `shots` | `int` | `8192` | 否 | 每个测量任务采样次数。 |
 | `zne` | `bool` | `False` | 否 | 是否启用零噪声外推（当前通过 CZ tripling + 线性外推实现）。 |
 | `readout_mitigation` | `bool` | `False` | 否 | 是否启用读出误差缓解。 |

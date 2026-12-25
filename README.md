@@ -1,6 +1,6 @@
 # fieldqkit
 
-**A user-facing Python interface for controlling quantum hardware.** One unified API across multiple quantum-cloud platforms (Quafu / TianYan / GuoDun / Tencent / Origin / FieldQuantum / LogicalQubit), automatic transpilation, error mitigation (readout + ZNE), variational algorithms (VQE / QAOA / Shadow tomography / QML), and a built-in PyTorch simulator with autodiff. Full documentation: <https://fieldquantum.github.io/fieldqkit/>.
+**A user-facing Python interface for controlling quantum hardware.** One unified API across multiple quantum-cloud platforms (Quafu / TianYan / GuoDun / Tencent / Origin / FieldQuantum / LogicalQubit / QCP), automatic transpilation, error mitigation (readout + ZNE), variational algorithms (VQE / QAOA / Shadow tomography / QML), and a built-in PyTorch simulator with autodiff. Full documentation: <https://fieldquantum.github.io/fieldqkit/>.
 
 > 面向用户的**量子硬件控制接口**：统一多平台访问 · 自动编译 · 误差缓解 · 变分算法 · 内置 PyTorch 模拟器（支持自动微分）。
 
@@ -64,7 +64,7 @@ print(result.observable_values)   # {'ZZII': 1.0, 'IIZZ': 1.0}
 print(result.probabilities)
 ```
 
-把 `provider` 换成 `"quafu"` / `"tianyan"` / `"guodun"` / `"tencent"` / `"origin"` / `"fieldquantum"` / `"logicalqubit"`
+把 `provider` 换成 `"quafu"` / `"tianyan"` / `"guodun"` / `"tencent"` / `"origin"` / `"fieldquantum"` / `"logicalqubit"` / `"qcp"`
 即可提交到对应的量子云平台（需先配置 token，见下文 [真机使用](#真机使用)）。完整示例见
 [examples/demo_full.ipynb](https://github.com/FieldQuantum/fieldqkit/blob/main/examples/demo_full.ipynb)。
 
@@ -106,6 +106,7 @@ credentials:
 - 国盾量子云： https://quantumctek-cloud.com/
 - 腾讯量子云： https://quantum.tencent.com/cloud/
 - 本源量子云： https://qcloud.originqc.com.cn/
+- QCP 量子云： https://cloud.xoherence.com/
 - 逻辑比特量子云： https://cloud.logicalqubit.com/
 - 量坤云端模拟器： https://fieldquantum.tech/
 

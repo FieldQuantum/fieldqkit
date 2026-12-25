@@ -7,6 +7,7 @@ from typing import Any
 
 from .cqlib import QuantumLanguage, RemotePlatformClient
 from ..backend import list_available_hardware, SimulatorBackendAdapter
+from .qcp import QCPBackendAdapter, QCPPlatform, QCPTaskAdapter, QCP_DEFAULT_URL
 from .quafu import QuafuBackendAdapter, QuafuPlatform, QuafuTaskAdapter
 from .tianyan import TianYanBackendAdapter, TianYanPlatform, TianYanTaskAdapter
 from .guodun import GuoDunBackendAdapter, GuoDunPlatform, GuoDunTaskAdapter
@@ -42,7 +43,7 @@ def create_provider_runtime(*, provider: str, client: Any) -> ProviderRuntime:
     """Create a ``ProviderRuntime`` for the given provider name.
 
     Args:
-        provider (*str*): Platform provider name. One of ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
+        provider (*str*): Platform provider name. One of ``"qcp"``, ``"quafu"``, ``"tianyan"``, ``"guodun"``, ``"tencent"``, ``"origin"``, ``"fieldquantum"``, ``"simulator"`` (case-insensitive).
         client (*Any*): ``QuantumHardwareClient`` instance.
 
     Returns:
@@ -94,13 +95,19 @@ def create_provider_runtime(*, provider: str, client: Any) -> ProviderRuntime:
             backend_adapter=OriginBackendAdapter(),
             task_adapter=OriginTaskAdapter(client=client),
         )
+    if provider_name == "qcp":
+        return ProviderRuntime(
+            provider=provider_name,
+            backend_adapter=QCPBackendAdapter(),
+            task_adapter=QCPTaskAdapter(client=client),
+        )
     if provider_name == "logicalqubit":
         return ProviderRuntime(
             provider=provider_name,
             backend_adapter=LogicalQubitBackendAdapter(),
             task_adapter=LogicalQubitTaskAdapter(client=client),
         )
-    raise ValueError("provider must be one of: 'quafu', 'tianyan', 'guodun', 'tencent', 'simulator', 'fieldquantum', 'origin', or 'logicalqubit'")
+    raise ValueError("provider must be one of: 'quafu', 'tianyan', 'guodun', 'tencent', 'simulator', 'fieldquantum', 'origin', 'logicalqubit', or 'qcp'")
 
 
 __all__ = [
@@ -110,6 +117,7 @@ __all__ = [
     "create_provider_runtime",
     "list_available_hardware",
     "SimulatorBackendAdapter",
+    "QCPPlatform", "QCPBackendAdapter", "QCPTaskAdapter", "QCP_DEFAULT_URL",
     "QuafuPlatform",
     "QuafuBackendAdapter",
     "QuafuTaskAdapter",

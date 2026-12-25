@@ -21,7 +21,7 @@ def __init__(self, chip: str | dict)
 
 | 参数 | 类型 | 说明 |
 |---|---|---|
-| `chip` | `str \| dict` | **字符串**：支持以下芯片名——Quafu：`Baihua / Dongling / Yudu / Hongluo`；TianYan：`tianyan-287 / tianyan176 / tianyan176-2 / tianyan24 / tianyan504 / supremacy_sample / tianyan_s / tianyan_sa / tianyan_sw / tianyan_swn / tianyan_tn`；GuoDun：`chmy176 / gd_qc1 / gd_sim1 / gd_test`；Tencent：`simulator:tc / tianji_m2(*) / tianji_s2(*) / tianxuan_s2(*)`（共 11 项）；Origin：`PQPUMESH8 / WK_C180`；FieldQuantum：`fieldquantum_sim`；本地模拟器：`Simulator`。**字典**：直接传入标准化 `chip_info`（必须包含 `qubits_info`、`couplers_info`、`global_info`，其中 `global_info.two_qubit_gate_basis` 必填）。 |
+| `chip` | `str \| dict` | **字符串**：支持以下芯片名——QCP：`XGM01 / Sim`；Quafu：`Baihua / Dongling / Yudu / Hongluo / Shenglian`；TianYan：`tianyan-287 / tianyan-294 / tianyan176 / tianyan176-2 / tianyan24 / tianyan504 / supremacy_sample / tianyan_s / tianyan_sa / tianyan_sw / tianyan_swn / tianyan_tn / tianyan_tnn`；GuoDun：`chmy176 / gd_qc1 / gd_sim1 / gd_test / xiaohong294 / guodun_s / guodun_sw / guodun_tn`；Tencent：`simulator:tc / tianji_m2(*) / tianji_s2(*) / tianxuan_s2(*)`（共 11 项）；Origin：`PQPUMESH8 / WK_C180`；FieldQuantum：`fieldquantum_sim`；本地模拟器：`Simulator`。**字典**：直接传入标准化 `chip_info`（必须包含 `qubits_info`、`couplers_info`、`global_info`，其中 `global_info.two_qubit_gate_basis` 必填）。 |
 
 **返回值：** `Backend` 对象，包含拓扑图和校准信息。
 
@@ -299,19 +299,21 @@ class BackendAdapter(ABC):
 
 | 常量 | 包含值 |
 |---|---|
-| `QUAFU_HARDWARE_NAMES` | `Baihua`、`Dongling`、`Yudu`、`Hongluo` |
-| `TIANYAN_HARDWARE_NAMES` | `supremacy_sample`、`tianyan-287`、`tianyan176`、`tianyan176-2`、`tianyan24`、`tianyan504`、`tianyan_s`、`tianyan_sa`、`tianyan_sw`、`tianyan_swn`、`tianyan_tn` |
-| `GUODUN_HARDWARE_NAMES` | `chmy176`、`gd_qc1`、`gd_sim1`、`gd_test` |
+| `QCP_HARDWARE_NAMES` | `XGM01`（真机）、`Sim`（云模拟器） |
+| `QUAFU_HARDWARE_NAMES` | `Baihua`、`Dongling`、`Yudu`、`Hongluo`、`Shenglian` |
+| `TIANYAN_HARDWARE_NAMES` | `supremacy_sample`、`tianyan-287`、`tianyan-294`、`tianyan176`、`tianyan176-2`、`tianyan24`、`tianyan504`、`tianyan_s`、`tianyan_sa`、`tianyan_sw`、`tianyan_swn`、`tianyan_tn`、`tianyan_tnn` |
+| `GUODUN_HARDWARE_NAMES` | `chmy176`、`gd_qc1`、`gd_sim1`、`gd_test`、`guodun_s`、`guodun_sw`、`guodun_tn`、`xiaohong294` |
 | `CQLIB_HARDWARE_NAMES` | `TIANYAN_HARDWARE_NAMES ∪ GUODUN_HARDWARE_NAMES`（共用 cqlib HTTP 客户端） |
 | `TENCENT_HARDWARE_NAMES` | `simulator:tc`、`tianji_m2`、`tianji_m2v14s2`、`tianji_m2v14s4`、`tianji_m2v15s3`、`tianji_m2v16s1`、`tianji_s2`、`tianji_s2v6`、`tianji_s2v7`、`tianxuan_s2`、`tianxuan_s2v20s1`、`tianxuan_s2v20s2` |
 | `ORIGIN_HARDWARE_NAMES` | `PQPUMESH8`、`WK_C180`、`HanYuan_01` |
 | `FIELDQUANTUM_HARDWARE_NAMES` | `fieldquantum_sim` |
 | `SIMULATOR_HARDWARE_NAMES` | `Simulator`、`simulator` |
-| `TIANYAN_CLOUD_SIM_NAMES` | `supremacy_sample`、`tianyan_s`、`tianyan_sa`、`tianyan_sw`、`tianyan_swn`、`tianyan_tn`（云端模拟器，配置接口不返回拓扑，由 `_build_simulator_chip_info` 合成全连接 chip_info） |
-| `GUODUN_CLOUD_SIM_NAMES` | `set()`（保留扩展位） |
+| `TIANYAN_CLOUD_SIM_NAMES` | `supremacy_sample`、`tianyan_s`、`tianyan_sa`、`tianyan_sw`、`tianyan_swn`、`tianyan_tn`、`tianyan_tnn`（云端模拟器，配置接口不返回拓扑，由 `_build_simulator_chip_info` 合成全连接 chip_info） |
+| `GUODUN_CLOUD_SIM_NAMES` | `guodun_s`（稳定子）、`guodun_sw`（全振幅）、`guodun_tn`（张量网络）（云端模拟器，同上） |
 | `TENCENT_CLOUD_SIM_NAMES` | `simulator:tc` |
 | `CLOUD_SIM_HARDWARE_NAMES` | `TIANYAN_CLOUD_SIM_NAMES ∪ GUODUN_CLOUD_SIM_NAMES ∪ TENCENT_CLOUD_SIM_NAMES ∪ FIELDQUANTUM_HARDWARE_NAMES`（所有走 provider 任务通道但 chip_info 需合成的芯片） |
 | `NOISE_CAPABLE_HARDWARE_NAMES` | `SIMULATOR_HARDWARE_NAMES ∪ FIELDQUANTUM_HARDWARE_NAMES`（可执行显式噪声信道的后端，即 `is_noisy_circuit_for_backend` 允许的目标） |
+| `NO_CLIENT_DD_PROVIDERS` | `quafu`、`tianyan`、`guodun`、`tencent`、`simulator`、`fieldquantum`、`logicalqubit`、`qcp`（`run_auto` 与 VQE/QAOA/Shadow 对这些 provider 关闭客户端 DD；Quafu 改用服务端 `open_dd`） |
 | `MIN_CONNECTED_COUPLER_FIDELITY` | `0.9` —— `is_connected_coupler` 与 `build_hardware_profile` 过滤低保真耦合器的阈值 |
 
 这些集合是芯片名 → provider 映射的唯一数据源，`cqlib.py`、`quafu.py`、`tencent.py` 等子模块统一从 `backend.py` 导入。新增 provider 时同步更新 `_register_chips(...)` 即可让 `infer_provider_from_chip()` 与 `resolve_provider()` 工作。

@@ -16,6 +16,7 @@ Credentials are resolved in the following order (first match wins):
     source tree, then fill in your tokens.
 2. **Environment variables**:
 
+   - ``QCP_API_KEY`` – QCP (https://cloud.xoherence.com/)
    - ``QUAFU_API_TOKEN``   – 夸父量子云 (https://quafu-sqc.baqis.ac.cn/)
    - ``TIANYAN_API_TOKEN``  – 天衍量子云 (https://qc.zdxlz.com/)
    - ``GUODUN_API_TOKEN``  – 国盾量子云 (https://quantumctek-cloud.com/)
@@ -146,6 +147,7 @@ _CREDENTIAL_MAP: Dict[str, tuple[str, str, str]] = {
     "tencent": ("tencent", "api_token",  "TENCENT_API_TOKEN"),
     "origin":  ("origin",  "api_token",  "ORIGIN_API_TOKEN"),
     "fieldquantum": ("fieldquantum", "api_token", "FIELDQUANTUM_API_TOKEN"),
+    "qcp": ("qcp", "api_token", "QCP_API_KEY"),
     "logicalqubit": ("logicalqubit", "api_token", "LOGICALQUBIT_API_TOKEN"),
 }
 
@@ -156,6 +158,7 @@ _PLATFORM_LABELS: Dict[str, str] = {
     "tencent": "Tencent (腾讯) – https://quantum.tencent.com/cloud/",
     "origin":  "Origin (本源) – https://qcloud.originqc.com.cn/",
     "fieldquantum": "FieldQuantum (量坤) – https://fieldquantum.tech/",
+    "qcp": "QCP – https://cloud.xoherence.com/",
     "logicalqubit": "LogicalQubit (逻辑比特) – https://cloud.logicalqubit.com/",
 }
 
@@ -271,6 +274,11 @@ def get_fieldquantum_api_token() -> str:
     return _get_credential("fieldquantum")
 
 
+def get_qcp_api_token() -> str:
+    """Read the QCP API key from configuration or QCP_API_KEY."""
+    return _get_credential("qcp")
+
+
 def get_logicalqubit_api_token() -> str:
     """Return LogicalQubit API token (config file → ``LOGICALQUBIT_API_TOKEN`` env var).
 
@@ -322,6 +330,10 @@ credentials:
 
   # FieldQuantum 云端模拟器 — https://fieldquantum.tech/  (token 形如 fq_<32hex>)
   fieldquantum:
+    api_token: ""
+
+  # QCP — https://cloud.xoherence.com/
+  qcp:
     api_token: ""
 
   # 逻辑比特量子云 LogicalQubit — https://cloud.logicalqubit.com/  (token 形如 qk_<...>)

@@ -823,6 +823,41 @@ def test_quafu_task_adapter_submit_query_fetch_cancel_lifecycle():
     assert client.canceled == 123
 
 
+def _quafu_submit(qasm, submit_options=None):
+    client = _DummyClient()
+    adapter = qf.QuafuTaskAdapter(client=client)
+    backend = ResolvedBackend(provider="quafu", hardware_name="chip", backend="b",
+                              metadata={"platform_obj": client.tmgr})
+    adapter.submit_openqasm(
+        ut.OpenQasmSubmitRequest(name="n", qasm=qasm, shots=10, chip_name="chip",
+                                 submit_options=submit_options or {}),
+        backend,
+    )
+    return client.submitted_task
+
+
+def test_quafu_submit_requests_server_side_dd_and_strips_delay():
+    qasm = (
+        'OPENQASM 2.0;\ninclude "qelib1.inc";\nopaque delay(param0) q0;\n'
+        "qreg q[2];\ncreg c[2];\nx q[0];\ndelay(4e-08) q[1];\nmeasure q[0] -> c[0];\n"
+    )
+    task = _quafu_submit(qasm)
+    assert task["compile"] is False
+    assert task["options"]["open_dd"] == qf.DEFAULT_OPEN_DD
+    assert "delay" not in task["circuit"]
+    assert "x q[0];" in task["circuit"]
+
+
+def test_quafu_submit_open_dd_can_be_overridden_or_disabled():
+    assert _quafu_submit("OPENQASM 2.0;", {"open_dd": "CPMG"})["options"]["open_dd"] == "CPMG"
+    assert "open_dd" not in _quafu_submit("OPENQASM 2.0;", {"open_dd": None})["options"]
+
+
+def test_no_client_dd_for_quafu_and_logicalqubit():
+    from fieldqkit.api.backend import NO_CLIENT_DD_PROVIDERS
+    assert {"quafu", "logicalqubit"} <= NO_CLIENT_DD_PROVIDERS
+
+
 def test_tianyan_adapter_submit_qcis_submit_job_and_fetch_result():
     class _Platform:
         def __init__(self):
@@ -1186,7 +1221,8 @@ def test_run_auto_quafu_routes_to_quafu_adapters(monkeypatch):
     assert seen["provider"] == "quafu"
     assert backend_adapter.calls[0]["prefer_hardware"] == ["A", "B"]
     assert run_seen["name"] == "n1"
-    assert run_seen["kwargs"]["use_dd"] is True
+    # Quafu DD is applied server-side (open_dd), never as client-side delays.
+    assert run_seen["kwargs"]["use_dd"] is False
 
 
 def test_run_auto_tianyan_routes_to_tianyan_runtime(monkeypatch):

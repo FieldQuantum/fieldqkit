@@ -29,7 +29,7 @@ class TestWriteExampleConfig:
         text = target.read_text(encoding="utf-8")
         assert "credentials:" in text
         for platform in (
-            "quafu", "tianyan", "guodun", "tencent", "origin", "fieldquantum", "logicalqubit"
+            "quafu", "tianyan", "guodun", "tencent", "origin", "fieldquantum", "logicalqubit", "qcp"
         ):
             assert f"{platform}:" in text
 
@@ -38,7 +38,7 @@ class TestWriteExampleConfig:
         target = pc.write_example_config(tmp_path / "creds.yaml")
         data = yaml.safe_load(target.read_text(encoding="utf-8"))
         assert set(data["credentials"]) == {
-            "quafu", "tianyan", "guodun", "tencent", "origin", "fieldquantum", "logicalqubit"
+            "quafu", "tianyan", "guodun", "tencent", "origin", "fieldquantum", "logicalqubit", "qcp"
         }
         # All tokens start empty.
         assert all(v["api_token"] == "" for v in data["credentials"].values())
@@ -166,7 +166,7 @@ class TestUserConfigDiscovery:
         monkeypatch.delenv("QUANTUM_HW_CONFIG", raising=False)
         for env in ("QUAFU_API_TOKEN", "TIANYAN_API_TOKEN", "GUODUN_API_TOKEN",
                     "TENCENT_API_TOKEN", "ORIGIN_API_TOKEN", "FIELDQUANTUM_API_TOKEN",
-                    "LOGICALQUBIT_API_TOKEN"):
+                    "LOGICALQUBIT_API_TOKEN", "QCP_API_KEY"):
             monkeypatch.delenv(env, raising=False)
 
         (fake_home / ".quantum_hw.yaml").write_text(
@@ -187,7 +187,7 @@ class TestUserConfigDiscovery:
 #  Credential resolution: precedence, all platforms, boundaries
 # ─────────────────────────────────────────────────────────────
 
-# (getter, platform key, config section, env var) for all seven platforms.
+# (getter, platform key, config section, env var) for all eight platforms.
 _PLATFORM_GETTERS = [
     (pc.get_quafu_api_token, "quafu", "quafu", "QUAFU_API_TOKEN"),
     (pc.get_tianyan_api_token, "tianyan", "tianyan", "TIANYAN_API_TOKEN"),
@@ -195,6 +195,7 @@ _PLATFORM_GETTERS = [
     (pc.get_tencent_api_token, "tencent", "tencent", "TENCENT_API_TOKEN"),
     (pc.get_origin_api_token, "origin", "origin", "ORIGIN_API_TOKEN"),
     (pc.get_fieldquantum_api_token, "fieldquantum", "fieldquantum", "FIELDQUANTUM_API_TOKEN"),
+    (pc.get_qcp_api_token, "qcp", "qcp", "QCP_API_KEY"),
     (pc.get_logicalqubit_api_token, "logicalqubit", "logicalqubit", "LOGICALQUBIT_API_TOKEN"),
 ]
 
@@ -256,9 +257,9 @@ class TestCredentialPrecedence:
         with pytest.raises(KeyError):
             pc._get_credential("QUAFU")
 
-    def test_credential_map_covers_exactly_seven_platforms(self):
+    def test_credential_map_covers_exactly_eight_platforms(self):
         assert set(pc._CREDENTIAL_MAP) == {
-            "quafu", "tianyan", "guodun", "tencent", "origin", "fieldquantum", "logicalqubit"
+            "quafu", "tianyan", "guodun", "tencent", "origin", "fieldquantum", "logicalqubit", "qcp"
         }
         # Labels exist for every mapped platform (used in the error message).
         assert set(pc._PLATFORM_LABELS) == set(pc._CREDENTIAL_MAP)

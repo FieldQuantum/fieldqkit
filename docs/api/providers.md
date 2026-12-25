@@ -10,10 +10,11 @@
   - `fieldqkit.api.quantum_platform.origin`
   - `fieldqkit.api.quantum_platform.fieldquantum`
   - `fieldqkit.api.quantum_platform.logicalqubit`
-- 作用：分别实现七家 provider 的硬件列表查询、任务提交、状态查询和结果归一化。
+  - `fieldqkit.api.quantum_platform.qcp`
+- 作用：分别实现八家 provider 的硬件列表查询、任务提交、状态查询和结果归一化。
 - 通用约定：每家 provider 提供三件套 —— `XxxPlatform`（直接 HTTP / SDK 客户端）、`XxxBackendAdapter`（实现 `BackendAdapter` 的 `discover_hardware / resolve_backend`）、`XxxTaskAdapter`（实现 `TaskAdapter` 的 `submit_* / query_status / fetch_result / cancel_task`）。
 
-> **提交语言：** Quafu / Tencent / Origin / FieldQuantum 走 `submit_openqasm`（OpenQASM 2.0）；TianYan / GuoDun 在 `TaskAdapter` 上把 `qcis_native = True`，由 `QuantumHardwareClient` 改走 `submit_qcis`（客户端把 `QuantumCircuit` 直接转 QCIS 后提交，绕过 OpenQASM 中间表示）；LogicalQubit 则把 `native_ir = True`，由客户端改走 `submit_native_circuit`——直接把 `QuantumCircuit` 交给适配器，在其内部转成平台自有的 JSON 指令 IR（单比特门 → 一条原生 `su2`，两比特门 → `cz`），绕过任何字符串序列化。
+> **提交语言：** Quafu / Tencent / Origin / FieldQuantum / QCP 走 `submit_openqasm`（OpenQASM 2.0）；TianYan / GuoDun 在 `TaskAdapter` 上把 `qcis_native = True`，由 `QuantumHardwareClient` 改走 `submit_qcis`（客户端把 `QuantumCircuit` 直接转 QCIS 后提交，绕过 OpenQASM 中间表示）；LogicalQubit 则把 `native_ir = True`，由客户端改走 `submit_native_circuit`——直接把 `QuantumCircuit` 交给适配器，在其内部转成平台自有的 JSON 指令 IR（单比特门 → 一条原生 `su2`，两比特门 → `cz`），绕过任何字符串序列化。
 
 ## Quafu 平台
 
@@ -58,6 +59,8 @@ class QuafuBackendAdapter(BackendAdapter):
 - `provider = "quafu"`
 - `default_hardware_name = "Baihua"`
 
+**支持芯片：** `Baihua`、`Dongling`、`Yudu`、`Hongluo`、`Shenglian`（以平台实际在线为准）。
+
 **参数：**
 
 | 参数 | 类型 | 默认值 | 说明 |
@@ -75,10 +78,15 @@ class QuafuBackendAdapter(BackendAdapter):
 
 | 方法 | 说明 |
 |---|---|
-| `submit_openqasm(submit_request, backend)` | 通过 `platform_obj.run(...)` 提交任务，返回 `ProviderTaskHandle`。 |
+| `submit_openqasm(submit_request, backend)` | 通过 `platform_obj.run(...)` 提交任务（`compile=False`），返回 `ProviderTaskHandle`。 |
 | `query_status(handle)` | 返回标准状态字符串（`Running / Finished / Failed / Canceled`）。 |
 | `fetch_result(handle)` | 返回含 `"count"` 字段的标准化字典。 |
 | `cancel_task(handle)` | 调用 `platform_obj.cancel(tid)`。 |
+
+**动力学去耦（DD）：** Quafu 由服务端插入 DD，客户端不做。提交时默认带 `options.open_dd = "XY4"`（`DEFAULT_OPEN_DD`），
+可通过 `submit_options["open_dd"]` 改为 `"CPMG"`，或设为 `None` 关闭；该选项在 `compile=False` 下同样生效。
+Quafu 的 QASM 解析器无法正确解析用户提交的 `delay(t)`（任务会失败），因此 `quafu` 在 `NO_CLIENT_DD_PROVIDERS` 中，
+且适配器会在提交前剔除线路中残留的 `delay` 指令并打印警告。
 
 ---
 
@@ -114,6 +122,8 @@ class TianYanBackendAdapter(BackendAdapter):
 **属性：**
 - `provider = "tianyan"`
 - `default_hardware_name = "tianyan176"`
+
+**支持芯片：** 真机 `tianyan-287`、`tianyan-294`、`tianyan176`、`tianyan176-2`、`tianyan24`、`tianyan504`；云端模拟器 `supremacy_sample`、`tianyan_s`、`tianyan_sa`、`tianyan_sw`、`tianyan_swn`、`tianyan_tn`、`tianyan_tnn`（以平台实际在线为准）。
 
 **参数：**
 
@@ -169,6 +179,8 @@ class GuoDunBackendAdapter(BackendAdapter):
 **属性：**
 - `provider = "guodun"`
 - `default_hardware_name = "gd_qc1"`
+
+**支持芯片：** 真机 `chmy176`、`gd_qc1`、`gd_sim1`、`gd_test`、`xiaohong294`；云端模拟器 `guodun_s`、`guodun_sw`、`guodun_tn`（以平台实际在线为准）。
 
 **参数：**
 
@@ -490,9 +502,32 @@ class LogicalQubitBackendAdapter(BackendAdapter):
 
 ---
 
+## QCP 平台
+
+`QCPPlatform` 使用 requests 直连 QCP REST API v1，无需安装 qcp_client。
+在 `.quantum_hw.yaml` 中设置 `credentials.qcp.api_token`，或设置环境变量 `QCP_API_KEY`。
+私有部署可用 `QCP_BASE_URL` 指定 HTTPS 地址，无需附加 `/api/v1`。
+
+```python
+from fieldqkit import QuantumCircuit, QuantumHardwareClient
+from fieldqkit.api import list_available_hardware
+
+print(list_available_hardware("qcp"))
+qc = QuantumCircuit(2).x(0)
+result = QuantumHardwareClient().run_auto(
+    qc, "bit_order", 2, provider="qcp", prefer_chips="Sim", shots=32,
+)
+print(result.samples[0])
+```
+
+- `XGM01` 为真机。目录显示物理规模，布局采用芯片详情中保真度大于零的比特，保留原始物理编号。耦合器还需满足项目的保真度阈值。
+- `Sim` 为 QCP 云模拟器，容量由芯片详情决定，无耦合限制时构造全连接拓扑。本地模拟器仍用 `Simulator`。
+- `QCPPlatform.result()` 保留原始 counts。交换经典位映射的实测表明，`XGM01` 的 c0 在最左，`Sim` 的 c0 在最右。`QCPTaskAdapter` 只翻转 `Sim` 的位串，统一为 c0 在最左。
+- `QCPPlatform.submit()` 返回任务 UUID，可传 `idempotency_key`。同次提交的网络重试沿用原键。`get_job()` 查询状态，`result()` 读取结果，`cancel()` 取消任务。
+
 ## 平台选择与创建
 
-通过 `create_provider_runtime(provider, client)` 工厂函数（见 [provider_runtime](./provider_runtime.md)），根据 provider 名称自动创建适配器对（支持 `quafu / tianyan / guodun / tencent / origin / fieldquantum / logicalqubit / simulator`）：
+通过 `create_provider_runtime(provider, client)` 工厂函数（见 [provider_runtime](./provider_runtime.md)），根据 provider 名称自动创建适配器对（支持 `quafu / tianyan / guodun / tencent / origin / fieldquantum / logicalqubit / qcp / simulator`）：
 
 ```python
 from fieldqkit.api.quantum_platform import create_provider_runtime

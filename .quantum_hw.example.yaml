@@ -34,6 +34,10 @@ credentials:
   fieldquantum:
     api_token: ""
 
+  # QCP — https://cloud.xoherence.com/
+  qcp:
+    api_token: ""
+
   # 逻辑比特量子云 LogicalQubit — https://cloud.logicalqubit.com/  (token 形如 qk_<...>)
   logicalqubit:
     api_token: ""

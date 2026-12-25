@@ -31,6 +31,7 @@ print(result.observable_values)
 | 腾讯 Tencent | `TENCENT_API_TOKEN` | https://quantum.tencent.com/cloud/ |
 | 本源 Origin | `ORIGIN_API_TOKEN` | https://qcloud.originqc.com.cn/ |
 | 量坤 FieldQuantum | `FIELDQUANTUM_API_TOKEN` | https://fieldquantum.tech/ |
+| QCP | `QCP_API_KEY` | https://cloud.xoherence.com/ |
 | 逻辑比特 LogicalQubit | `LOGICALQUBIT_API_TOKEN` | https://cloud.logicalqubit.com/ |
 
 ```bash

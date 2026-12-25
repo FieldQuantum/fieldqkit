@@ -9,7 +9,7 @@ from typing import Callable, Dict, List, Literal, Optional, Sequence, Tuple
 
 import numpy as np
 
-from ..api.backend import Backend, is_noisy_circuit_for_backend
+from ..api.backend import NO_CLIENT_DD_PROVIDERS, NO_U_GATE_PROVIDERS, Backend, is_noisy_circuit_for_backend
 from ..circuit import QuantumCircuit
 from ..core.types import QAOAResult
 from .optimizer_utils import (
@@ -420,8 +420,8 @@ class QAOARunner:
         }
 
         def _run(resolved, provider_name):
-            use_dd = provider_name not in {"tianyan", "guodun", "tencent", "simulator", "fieldquantum"}
-            convert_single_qubit_gate_to_u = provider_name not in {"tencent", "fieldquantum"}
+            use_dd = provider_name not in NO_CLIENT_DD_PROVIDERS
+            convert_single_qubit_gate_to_u = provider_name not in NO_U_GATE_PROVIDERS
             return run_qaoa_with_backend(
                 self.client,
                 name=name,

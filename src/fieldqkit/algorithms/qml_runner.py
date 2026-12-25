@@ -20,7 +20,7 @@ from typing import (
 
 import numpy as np
 
-from ..api.backend import resolve_provider
+from ..api.backend import NO_U_GATE_PROVIDERS, resolve_provider
 from ..api.quantum_platform import create_provider_runtime
 from ..core.types import QBMResult, QMLResult
 from .qml import (
@@ -90,8 +90,8 @@ class QMLRunner:
         """
         provider_name = resolve_provider(provider, prefer_chips)
         # Only relevant on the parameter-shift path (autograd does not transpile);
-        # tencent/fieldquantum reject U-gate conversion.
-        convert_u = provider_name not in {"tencent", "fieldquantum"} and self.convert_single_qubit_gate_to_u
+        # Keep the same native gate policy as run_auto.
+        convert_u = provider_name not in NO_U_GATE_PROVIDERS and self.convert_single_qubit_gate_to_u
         runtime = create_provider_runtime(provider=provider_name, client=self.client)
         profiles = runtime.backend_adapter.discover_hardware(
             num_qubits=num_qubits,
